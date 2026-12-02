@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Meu perfil | Restaurante Ghibli</title>
+    <title>Meu perfil | O Telhado</title>
 
     <link rel="stylesheet" href="../../base.css">
     <link rel="stylesheet" href="perfil.css">
@@ -13,12 +13,12 @@
 
     <header class="cabecalho-cliente">
         <a class="marca" href="../inicio/inicio.html">
-            Restaurante Ghibli
+            O Telhado
         </a>
 
         <nav class="acoes-cabecalho">
             <a href="../inicio/inicio.html">Início</a>
-            <a href="../carrinho/carrinho.html">Meu carrinho</a>
+            <a href="../carrinho/carrinho.html">Meu carrinho</a><a href="../pedidos/pedidos.html">Meus pedidos</a>
             <button type="button" id="botaoLogout">
                 Sair da conta
             </button>
@@ -92,7 +92,7 @@
                     >
                 </div>
 
-                <button type="submit" id="botaoSalvar">
+                <div class="campo"><label for="codigo">Código por e-mail (para alterar senha ou e-mail)</label><input id="codigo" maxlength="6" inputmode="numeric"><button type="button" id="enviarCodigo">Enviar código ao e-mail cadastrado</button></div><button type="submit" id="botaoSalvar">
                     Salvar alterações
                 </button>
 
@@ -106,5 +106,6 @@
 
     <script src="perfil.js"></script>
 
+<footer><p>Yanara Karczetski de Lima — M32A — 2026</p></footer>
 </body>
 </html>

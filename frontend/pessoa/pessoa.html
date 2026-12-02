@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gerenciamento de pessoa</title>
     <link rel="stylesheet" href="../base.css">
+    <link rel="stylesheet" href="/frontend/admin.css">
 </head>
 
 <body onload="listar()">
@@ -57,8 +58,7 @@
             <input type="email" name="InputEmail" id="InputEmail">
             <br>
 
-            <label for="InputSenha">Senha</label>
-            <input type="password" name="InputSenha" id="InputSenha">
+
 
             <div class="funcionario">
                 <input type="checkbox" id="checkboxFuncionario" name="checkboxFuncionario" onchange="controlarCargo()">
@@ -66,11 +66,11 @@
 
                 <select id="cargo_id_cargo" name="cargo_id_cargo" disabled>
                     <option value="">Selecione um cargo</option>
-                    <option value="1">Gerente</option>
-                    <option value="2">Cozinheiro</option>
-                    <option value="3">Atendente</option>
-                    <option value="4">Caixa</option>
-                    <option value="5">Auxiliar de cozinha</option>
+                    <option value="Gerente">Gerente</option>
+                    <option value="Cozinheiro">Cozinheiro</option>
+                    <option value="Atendente">Atendente</option>
+                    <option value="Caixa">Caixa</option>
+                    <option value="Auxiliar de cozinha">Auxiliar de cozinha</option>
                 </select>
             </div>
 
@@ -92,7 +92,8 @@
 
         <section>
             <h4>Pessoas cadastradas</h4>
-            <div id="outputSaida">Carregando...</div>
+            <div class="admin-pesquisa"><input id="pesquisaAdmin" type="search" placeholder="Pesquisar registros..." oninput="renderizarRegistros()"><button type="button" onclick="novoRegistro()">Novo registro</button></div>
+            <label for="filtroPerfil">Perfil</label><select id="filtroPerfil" onchange="renderizarRegistros()"><option value="">Todos</option><option value="cliente">Clientes</option><option value="funcionario">Funcionários</option></select><div id="outputSaida">Carregando...</div>
         </section>
 
     </main>
@@ -101,6 +102,7 @@
         <p>Yanara Karczetski de Lima — M32A — 2026</p>
     </footer>
 
+    <script src="/frontend/admin.js"></script>
     <script src="pessoa.js"></script>
 
 </body>

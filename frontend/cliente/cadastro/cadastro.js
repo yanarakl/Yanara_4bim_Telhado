@@ -1,4 +1,4 @@
-const URL_API = 'http://localhost:3001';
+const URL_API = (location.port==='5500' ? location.protocol+'//'+location.hostname+':3001' : location.origin);
 
 const formCadastro = document.getElementById('formCadastro');
 const avisoCadastro = document.getElementById('aviso');

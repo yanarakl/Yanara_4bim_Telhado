@@ -10,7 +10,7 @@ exports.listarProdutosPorCategoria = async (req, res) => {
             return res.status(400).json({ sucesso: false, mensagem: 'ID inválido.' });
         }
 
-        const result = await query('SELECT * FROM public.produto WHERE id_categoria = $1', [id]);
+        const result = await query('SELECT * FROM public.produto WHERE id_categoria = $1 AND ativo = TRUE', [id]);
         if (result.rows.length === 0) {
             return res.status(404).json({ sucesso: false, mensagem: 'Nenhum Produto nessa categoria.' });
         }
@@ -32,6 +32,7 @@ exports.listarProdutos = async (req, res) => {
             FROM public.produto
             INNER JOIN public.categoria
                 ON produto.id_categoria = categoria.id_categoria
+            ${req.usuario?.perfil === 'funcionario' ? '' : 'WHERE produto.ativo = TRUE'}
             ORDER BY produto.id_produto
         `);
         res.json({ sucesso: true, produtos: result.rows });
@@ -72,18 +73,17 @@ exports.criarProduto = async (req, res) => {
             id_categoria_produto
         } = req.body;
 
-        if (!nome_produto || !descricao_produto || !preco_produto || !id_categoria_produto) {
+        if (!nome_produto || !descricao_produto || !Number.isFinite(Number(preco_produto)) || Number(preco_produto)<=0 || !id_categoria_produto) {
             return res.status(400).json({ sucesso: false, mensagem: 'Os atributos são obrigatórios.' });
         }
 
         const sql = `
-            INSERT INTO public.produto (id_produto, nome_produto, descricao_produto, preco_produto, id_categoria)
-            VALUES ($1, $2, $3, $4, $5)
+            INSERT INTO public.produto (nome_produto, descricao_produto, preco_produto, id_categoria)
+            VALUES ($1, $2, $3, $4)
             RETURNING *
         `;
 
         const values = [
-            id_produto,
             nome_produto,
             descricao_produto,
             preco_produto || 0.0,
@@ -107,6 +107,7 @@ exports.atualizarProduto = async (req, res) => {
         const id = parseInt(req.params.id, 10);
         console.log("DADOS RECEBIDOS:", req.body);
         const { nome_produto, descricao_produto, preco_produto, id_categoria_produto } = req.body;
+        if (!nome_produto || !descricao_produto || !Number.isFinite(Number(preco_produto)) || Number(preco_produto)<=0 || !id_categoria_produto) return res.status(400).json({mensagem:"Confira os dados do produto."});
         const sql = `
             UPDATE public.produto 
             SET nome_produto = $1, 
@@ -143,7 +144,8 @@ exports.atualizarProduto = async (req, res) => {
 
 exports.uploadImagem = async (req, res) => {
     try {
-        const id = req.params.id;
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)||id<1||!(await query('SELECT 1 FROM produto WHERE id_produto=$1',[id])).rowCount) return res.status(404).json({mensagem:'Produto não encontrado.'});
         if (!req.file) {
             return res.status(400).json({ sucesso: false, mensagem: 'Nenhum arquivo enviado.' });
         }
@@ -181,3 +183,4 @@ exports.deletarProduto = async (req, res) => {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao excluir produto.' });
     }
 };
+exports.alterarAtivo = async(req,res)=>{try{if(typeof req.body.ativo!=='boolean')return res.status(400).json({mensagem:'Status inválido.'});const r=await query('UPDATE produto SET ativo=$1 WHERE id_produto=$2 RETURNING id_produto',[req.body.ativo,req.params.id]);if(!r.rowCount)return res.status(404).json({mensagem:'Produto não encontrado.'});res.json({sucesso:true,mensagem:'Disponibilidade atualizada.'});}catch(e){res.status(400).json({mensagem:'Erro ao alterar disponibilidade.'});}};

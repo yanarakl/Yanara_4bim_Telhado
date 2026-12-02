@@ -19,13 +19,16 @@ const authRoutes = require('./routes/authRoutes');
 const app = express();
 
 app.use(cors({
-    origin: 'http://127.0.0.1:5500',
+    origin: ['http://127.0.0.1:5500','http://localhost:5500'],
     credentials: true
 }));
 app.use(express.json());
 
 // Servir imagens estáticas
 app.use('/imagens', express.static(path.join(__dirname, '../imagens')));
+
+app.use('/frontend', express.static(path.join(__dirname, '../frontend')));
+app.get('/', (req,res)=>res.redirect('/frontend/cliente/inicio/inicio.html'));
 
 // Definir Rotas
 app.use('/produto', produtoRoutes);

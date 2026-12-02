@@ -1,4 +1,4 @@
-const URL_API = 'http://127.0.0.1:3001';
+const URL_API = (location.port==='5500' ? location.protocol+'//'+location.hostname+':3001' : location.origin);
 
 const formLogin = document.getElementById('formLogin');
 const avisoLogin = document.getElementById('aviso');

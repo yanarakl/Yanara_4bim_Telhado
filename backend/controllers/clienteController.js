@@ -1,16 +1,23 @@
-
 const { query } = require('../database');
 
 // Listar todos os clientes
 exports.listarClientes = async (req, res) => {
     try {
         const result = await query(
-            'SELECT * FROM public.cliente ORDER BY id_cliente'
+            `SELECT c.*, p.nome, p.email, p.telefone
+             FROM public.cliente c
+             JOIN public.pessoa p ON p.cpf = c.cpf
+             ORDER BY c.id_cliente`
         );
 
-        res.json({ sucesso: true, clientes: result.rows });
+        res.json({
+            sucesso: true,
+            clientes: result.rows
+        });
+
     } catch (error) {
         console.error('Erro ao listar clientes:', error);
+
         res.status(500).json({
             sucesso: false,
             mensagem: 'Erro ao listar clientes.'
@@ -24,7 +31,10 @@ exports.obterCliente = async (req, res) => {
         const cpf = req.params.id;
 
         const result = await query(
-            'SELECT * FROM public.cliente WHERE cpf = $1',
+            `SELECT c.*, p.nome, p.email, p.telefone
+             FROM public.cliente c
+             JOIN public.pessoa p ON p.cpf = c.cpf
+             WHERE c.cpf = $1`,
             [cpf]
         );
 
@@ -35,10 +45,14 @@ exports.obterCliente = async (req, res) => {
             });
         }
 
-        res.json({ sucesso: true, cliente: result.rows[0] });
+        res.json({
+            sucesso: true,
+            cliente: result.rows[0]
+        });
 
     } catch (error) {
         console.error('Erro ao obter cliente:', error);
+
         res.status(500).json({
             sucesso: false,
             mensagem: 'Erro interno do servidor.'
@@ -59,9 +73,9 @@ exports.criarCliente = async (req, res) => {
         }
 
         const sql = `
-        INSERT INTO public.cliente (cpf)
-        VALUES ($1)
-        RETURNING *
+            INSERT INTO public.cliente (cpf)
+            VALUES ($1)
+            RETURNING *
         `;
 
         const result = await query(sql, [cpf]);
@@ -94,9 +108,11 @@ exports.atualizarCliente = async (req, res) => {
     try {
         const cpf = req.params.id;
 
-        // Cliente não possui outros campos para atualizar.
         const result = await query(
-            'SELECT * FROM public.cliente WHERE cpf = $1',
+            `SELECT c.*, p.nome, p.email, p.telefone
+             FROM public.cliente c
+             JOIN public.pessoa p ON p.cpf = c.cpf
+             WHERE c.cpf = $1`,
             [cpf]
         );
 
@@ -115,6 +131,7 @@ exports.atualizarCliente = async (req, res) => {
 
     } catch (error) {
         console.error('Erro ao atualizar cliente:', error);
+
         res.status(500).json({
             sucesso: false,
             mensagem: 'Erro ao atualizar cliente.'
@@ -145,7 +162,16 @@ exports.deletarCliente = async (req, res) => {
         });
 
     } catch (error) {
+
+        if (error.code === '23503') {
+            return res.status(409).json({
+                sucesso: false,
+                mensagem: 'Não é possível excluir o cliente, pois possui pedidos vinculados.'
+            });
+        }
+
         console.error('Erro ao deletar cliente:', error);
+
         res.status(500).json({
             sucesso: false,
             mensagem: 'Erro ao excluir cliente.'

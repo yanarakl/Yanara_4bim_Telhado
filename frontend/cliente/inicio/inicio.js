@@ -1,4 +1,4 @@
-const URL_API = 'http://127.0.0.1:3001';
+const URL_API = (location.port==='5500' ? location.protocol+'//'+location.hostname+':3001' : location.origin);
 const CHAVE_CARRINHO = 'carrinhoGhibli';
 
 function obterCarrinho() {
@@ -33,6 +33,7 @@ async function verificarSessao() {
         });
 
         const dados = await resposta.json();
+        if(dados.usuario?.perfil==='funcionario'){location.replace('/frontend/menu/menu.html');return;}
 
         const botaoLogin = document.querySelector('.botaoLogin');
         const botaoCadastro = document.querySelector('.botaoCadastro');
@@ -122,11 +123,11 @@ function mostrarCategorias(categorias, produtos) {
             card.className = 'produto';
 
             const imagem = document.createElement('img');
-            imagem.src = `../../imagens/${produto.id_produto}.png`;
+            imagem.src = `${URL_API}/imagens/${produto.id_produto}.png`;
             imagem.alt = produto.nome_produto;
 
             imagem.onerror = function () {
-                this.style.display = 'none';
+                this.onerror = null; this.src = `${URL_API}/imagens/silhueta.png`;
             };
 
             const nome = document.createElement('h3');

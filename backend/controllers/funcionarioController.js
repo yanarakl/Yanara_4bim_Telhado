@@ -5,7 +5,7 @@ const { query } = require('../database');
 exports.listarFuncionarios = async (req, res) => {
     try {
         const result = await query(
-            'SELECT * FROM public.funcionario ORDER BY id_funcionario'
+            'SELECT c.*, p.nome, p.email, p.telefone FROM public.funcionario c JOIN public.pessoa p ON p.cpf = c.cpf ORDER BY c.id_funcionario'
         );
 
         res.json({ sucesso: true, funcionarios: result.rows });
@@ -24,7 +24,7 @@ exports.obterFuncionario = async (req, res) => {
         const cpf = req.params.id;
 
         const result = await query(
-            'SELECT * FROM public.funcionario WHERE cpf = $1',
+            'SELECT c.*, p.nome, p.email, p.telefone FROM public.funcionario c JOIN public.pessoa p ON p.cpf = c.cpf WHERE c.cpf = $1',
             [cpf]
         );
 

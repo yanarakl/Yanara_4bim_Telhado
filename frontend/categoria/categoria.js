@@ -1,186 +1,275 @@
-const URL_API = 'http://localhost:3001';
+const URL_API = location.port === '5500'
+    ? location.protocol + '//' + location.hostname + ':3001'
+    : location.origin;
 
 let oQueEstaFazendo = '';
 let categoria = null;
-bloquearAtributos(true);
+let registrosAdmin = [];
 
 function abrirMenu() {
-    window.location = "/frontend/menu/menu.html";
-};
+    location.href = '/frontend/menu/menu.html';
+}
+
 function abrirProduto() {
-    window.location = "/frontend/produto/produto.html";
-};
+    location.href = '/frontend/produto/produto.html';
+}
+
 function abrirPessoa() {
-    window.location = "/frontend/pessoa/pessoa.html";
-};
+    location.href = '/frontend/pessoa/pessoa.html';
+}
+
 function abrirPedido() {
-    window.location = "/frontend/pedido/pedido.html";
-};
+    location.href = '/frontend/pedido/pedido.html';
+}
+
 function abrirPagamento() {
-    window.location = "/frontend/pagamento/pagamento.html";
-};
+    location.href = '/frontend/pagamento/pagamento.html';
+}
 
 async function procurePorChavePrimaria(chave) {
-    try {
-        const resposta = await fetch(`${URL_API}/categoria/${chave}`);
-        const data = await resposta.json();
-        return data.sucesso ? data.categoria : null;
-    } catch (erro) {
-        return null;
+    const resposta = await fetch(
+        `${URL_API}/categoria/${encodeURIComponent(chave)}`,
+        { credentials: 'include' }
+    );
+
+    if (resposta.status === 404) return null;
+
+    const data = await resposta.json();
+
+    if (!resposta.ok || !data.sucesso) {
+        throw new Error(data.mensagem || 'Erro ao procurar.');
     }
+
+    return data.categoria;
 }
 
 async function procure() {
-    const id_categoria = parseInt(document.getElementById("inputId_Categoria").value, 10);
-    if (isNaN(id_categoria)) {
-        mostrarAviso("O ID do categoria não pode ser vazio e deve ser um número.");
+    const chave = document.getElementById("inputId_Categoria").value;
+    const id_categoria = Number(chave);
+
+    limparAtributos();
+    visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');
+
+    if (!chave.trim() || !Number.isInteger(id_categoria) || id_categoria <= 0) {
+        mostrarAviso("Informe um ID inteiro positivo.");
         return;
     }
 
-    categoria = await procurePorChavePrimaria(id_categoria);
-    oQueEstaFazendo = '';
-    
-    if (categoria) {
-        mostrarDadosCategoria(categoria);
-        visibilidadeDosBotoes('inline', 'none', 'inline', 'inline', 'none');
-        mostrarAviso("Achou no banco, pode alterar ou excluir");
-    } else {
+    try {
+        categoria = await procurePorChavePrimaria(id_categoria);
+
+        if (categoria) {
+            mostrarDadosCategoria(categoria);
+            visibilidadeDosBotoes('inline', 'none', 'inline', 'inline', 'none');
+            mostrarAviso("Achou no banco, pode alterar ou excluir");
+        } else {
+            limparAtributos();
+            visibilidadeDosBotoes('inline', 'inline', 'none', 'none', 'none');
+            mostrarAviso("Não achou no banco, pode inserir");
+        }
+    } catch (erro) {
         limparAtributos();
-        visibilidadeDosBotoes('inline', 'inline', 'none', 'none', 'none');
-        mostrarAviso("Não achou no banco, pode inserir");
+        visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');
+        mostrarAviso(erro.message);
     }
 }
 
 function inserir() {
+    oQueEstaFazendo = 'inserindo';
     bloquearAtributos(false);
     visibilidadeDosBotoes('none', 'none', 'none', 'none', 'inline');
-    oQueEstaFazendo = 'inserindo';
-    mostrarAviso("INSERINDO - Digite o nome do categoria e clique em salvar");
+    mostrarAviso("INSERINDO - Preencha os campos e clique em Salvar");
 }
 
 function alterar() {
+    oQueEstaFazendo = 'alterando';
     bloquearAtributos(false);
     visibilidadeDosBotoes('none', 'none', 'none', 'none', 'inline');
-    oQueEstaFazendo = 'alterando';
-    mostrarAviso("ALTERANDO - Digite o novo nome e clique em salvar");
+    mostrarAviso("ALTERANDO - Altere os campos e clique em Salvar");
 }
 
 function excluir() {
-    bloquearAtributos(true);
-    visibilidadeDosBotoes('none', 'none', 'none', 'none', 'inline');
     oQueEstaFazendo = 'excluindo';
-    mostrarAviso("EXCLUINDO - Clique em salvar para confirmar a exclusão");
+    bloquearAtributos(true);
+    document.getElementById("inputId_Categoria").readOnly = true;
+    visibilidadeDosBotoes('none', 'none', 'none', 'none', 'inline');
+    mostrarAviso("EXCLUINDO - Clique em Salvar para confirmar");
 }
 
 async function salvar() {
-    const id_categoria = parseInt(document.getElementById("inputId_Categoria").value, 10);
-    const nome_categoria = document.getElementById("inputNome_Categoria").value;
-    const descricao_categoria = document.getElementById("inputDescricao_Categoria").value;
+    if (oQueEstaFazendo === 'excluindo' &&
+        !confirm('Confirma a exclusão?')) return;
 
-    if (isNaN(id_categoria)) {
-        mostrarAviso("O ID do categoria deve ser um número válido.");
-        return;
-    }
+    const id_categoria = Number(
+        document.getElementById("inputId_Categoria").value
+    );
 
-    const dadosCategoria = { id_categoria, nome_categoria, descricao_categoria };
+    const nome_categoria =
+        document.getElementById("inputNome_Categoria").value;
+
+    const descricao_categoria =
+        document.getElementById("inputDescricao_Categoria").value;
+
+    const dadosCategoria = {
+        id_categoria,
+        nome_categoria,
+        descricao_categoria
+    };
 
     try {
         if (oQueEstaFazendo === 'inserindo') {
-            const resp = await fetch(`${URL_API}/categoria`, { 
-                method: 'POST', 
-                headers: { 'Content-Type': 'application/json' }, 
-                body: JSON.stringify(dadosCategoria) 
+            await requisicao(`${URL_API}/categoria`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dadosCategoria)
             });
-            const data = await resp.json();
-            if (!data.sucesso) return mostrarAviso(data.mensagem);
+
             mostrarAviso("Inserido no Banco de Dados com sucesso!");
+
         } else if (oQueEstaFazendo === 'alterando') {
-            const resp = await fetch(`${URL_API}/categoria/${id_categoria}`, { 
-                method: 'PUT', 
-                headers: { 'Content-Type': 'application/json' }, 
-                body: JSON.stringify(dadosCategoria) 
+            await requisicao(`${URL_API}/categoria/${id_categoria}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dadosCategoria)
             });
-            const data = await resp.json();
-            if (!data.sucesso) return mostrarAviso(data.mensagem);
+
             mostrarAviso("Alterado no Banco de Dados com sucesso!");
+
         } else if (oQueEstaFazendo === 'excluindo') {
-            const resposta = await fetch(`${URL_API}/categoria/${id_categoria}`, { method: 'DELETE' });
-            const data = await resposta.json();
-            if (!data.sucesso) {
-                mostrarAviso(data.mensagem || "Erro ao excluir no servidor.");
-                return;
-            }
+            await requisicao(`${URL_API}/categoria/${id_categoria}`, {
+                method: 'DELETE'
+            });
+
             mostrarAviso("Excluído do Banco de Dados!");
+        } else {
+            return;
         }
 
-        visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');
         limparAtributos();
+
         document.getElementById("inputId_Categoria").value = "";
-        listar();
+
+        visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');
+
+        await listar();
+
     } catch (erro) {
-        mostrarAviso("Erro ao efetuar operação no servidor.");
+        mostrarAviso(erro.message);
     }
 }
 
 async function listar() {
     try {
-        const resposta = await fetch(`${URL_API}/categoria/listar`);
-
+        const resposta = await requisicao(`${URL_API}/categoria/listar`);
         const data = await resposta.json();
 
-        if (data.sucesso) {
-            let texto = "";
+        if (!data.sucesso) throw new Error(data.mensagem);
 
-            for (let linha of data.categorias) {
-                texto += `
-                    <div class="categoria-card">
-                        <span class="categoria-id">#${linha.id_categoria}</span>
-
-                        <div class="categoria-info">
-                            <h5>${linha.nome_categoria}</h5>
-                            <p>${linha.descricao_categoria}</p>
-                        </div>
-                    </div>
-                `;
-            }
-
-            document.getElementById("outputSaida").innerHTML =
-                texto || "Nenhuma categoria cadastrada.";
-        } else {
-            document.getElementById("outputSaida").innerHTML =
-                `Erro no banco: ${data.mensagem}`;
-        }
+        registrosAdmin = data.categorias;
+        renderizarRegistros();
 
     } catch (erro) {
-        console.error("Erro ao listar:", erro);
-        document.getElementById("outputSaida").innerHTML =
-            "Servidor offline ou erro de conexão (CORS).";
+        document.getElementById('outputSaida').textContent = erro.message;
+    }
+}
+
+function renderizarRegistros() {
+    const busca = normalizar(
+        document.getElementById('pesquisaAdmin').value
+    );
+
+    const registros = registrosAdmin.filter(linha =>
+        normalizar(Object.values(linha).join(' ')).includes(busca)
+    );
+
+    const saida = document.getElementById('outputSaida');
+
+    saida.innerHTML = '';
+
+    for (const linha of registros) {
+        const card = document.createElement('div');
+
+        card.className = 'categoria-card';
+
+        card.innerHTML = `
+            <span class="categoria-id">
+                #${escapar(linha.id_categoria)}
+            </span>
+
+            <div class="categoria-info">
+                <h5>${escapar(linha.nome_categoria)}</h5>
+                <p>${escapar(linha.descricao_categoria)}</p>
+            </div>
+        `;
+
+        const acoes = document.createElement('div');
+
+        acoes.className = 'admin-acoes';
+
+        for (const [rotulo, acao] of [
+            ['Selecionar', null],
+            ['Alterar', alterar],
+            ['Excluir', excluir]
+        ]) {
+            acoes.appendChild(botaoRegistro(rotulo, async () => {
+                if (oQueEstaFazendo &&
+                    !confirm('Descartar a operação atual?')) return;
+
+                document.getElementById('inputId_Categoria').value =
+                    linha.id_categoria;
+
+                await procure();
+
+                if (!categoria) return;
+
+                if (acao) acao();
+
+                document.getElementById('inputId_Categoria')
+                    .scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center'
+                    });
+            }));
+        }
+
+        card.appendChild(acoes);
+        saida.appendChild(card);
+    }
+
+    if (!registros.length) {
+        saida.textContent = 'Nenhum registro encontrado.';
     }
 }
 
 function cancelarOperacao() {
     limparAtributos();
-    bloquearAtributos(true);
+
+    document.getElementById("inputId_Categoria").value = "";
+
     visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');
+
     mostrarAviso("Cancelou a operação");
 }
 
 function mostrarAviso(mensagem) {
-    document.getElementById("divAviso").innerHTML = mensagem;
+    document.getElementById("divAviso").textContent = mensagem;
 }
 
 function mostrarDadosCategoria(u) {
     document.getElementById("inputId_Categoria").value = u.id_categoria;
     document.getElementById("inputNome_Categoria").value = u.nome_categoria;
     document.getElementById("inputDescricao_Categoria").value = u.descricao_categoria;
+
     bloquearAtributos(true);
 }
 
 function limparAtributos() {
     categoria = null;
     oQueEstaFazendo = '';
+
     document.getElementById("inputNome_Categoria").value = "";
     document.getElementById("inputDescricao_Categoria").value = "";
+
     bloquearAtributos(true);
 }
 
@@ -198,3 +287,24 @@ function visibilidadeDosBotoes(btP, btI, btA, btE, btS) {
     document.getElementById("btSalvar").style.display = btS;
     document.getElementById("btCancelar").style.display = btS;
 }
+
+document.getElementById('inputId_Categoria').addEventListener('input', () => {
+    if (!oQueEstaFazendo) {
+        limparAtributos();
+
+        visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');
+
+        mostrarAviso('Clique em Procure.');
+    }
+});
+
+document.getElementById('btInserir').onclick = inserir;
+
+document.querySelectorAll('.admin-pesquisa button').forEach(botao => {
+    if (botao.textContent.trim() === 'Novo registro') {
+        botao.remove();
+    }
+});
+
+bloquearAtributos(true);
+visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');

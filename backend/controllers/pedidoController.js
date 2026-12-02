@@ -1,4 +1,5 @@
 const { pool, query } = require('../database');
+const { gerarPix, confirmarPix } = require('../asaas');
 
 exports.listarPedidosSemPagamento = async (req, res) => {
     try {
@@ -25,7 +26,7 @@ exports.listarPedidosSemPagamento = async (req, res) => {
 // Listar todos os pedidos
 exports.listarPedidos = async (req, res) => {
     try {
-        const result = await query('SELECT * FROM public.pedido ORDER BY id_pedido');
+        const result = await query('SELECT pe.*, p.nome AS nome_cliente FROM public.pedido pe LEFT JOIN public.cliente c ON c.id_cliente = pe.id_cliente LEFT JOIN public.pessoa p ON p.cpf = c.cpf ORDER BY pe.id_pedido');
         res.json({ sucesso: true, pedidos: result.rows });
     } catch (error) {
         console.error('Erro ao listar pedidos:', error);
@@ -61,183 +62,32 @@ exports.obterPedido = async (req, res) => {
     }
 };
 
-// Criar pedido
-exports.criarPedido = async (req, res) => {
-    try {
-        const {
-            id_pedido,
-            data_hora_pedido,
-            status_pedido,
-            valor_total_pedido,
-            produtos = []
-        } = req.body;
-
-        const id_cliente_pedido = req.usuario.id_cliente;
-
-        if (req.usuario.perfil !== 'cliente' || !id_cliente_pedido) {
-            return res.status(403).json({
-                mensagem: 'Somente clientes podem realizar pedidos.'
-            });
-        }
-
-        if (!data_hora_pedido || !status_pedido || !valor_total_pedido || !id_cliente_pedido) {
-            return res.status(400).json({ sucesso: false, mensagem: 'Os atributos são obrigatórios.' });
-        }
-
-        const sql = `
-            INSERT INTO public.pedido (id_pedido, data_hora, status, id_cliente, valor_total)
-            VALUES ($1, $2, $3, $4, $5)
-            RETURNING *
-        `;
-
-        const values = [
-            id_pedido,
-            data_hora_pedido,
-            status_pedido,
-            id_cliente_pedido,
-            valor_total_pedido
-        ];
-
-        const result = await query(sql, values);
-
-        for (let produto of produtos) {
-            const subtotal = produto.preco_produto * produto.quantidade;
-
-            await query(
-                `INSERT INTO public.item_pedido
-        (id_pedido, id_produto, quantidade, preco_unitario, subtotal)
-        VALUES ($1, $2, $3, $4, $5)`,
-                [
-                    id_pedido,
-                    produto.id_produto,
-                    produto.quantidade,
-                    produto.preco_produto,
-                    subtotal
-                ]
-            );
-        }
-        res.status(201).json({ sucesso: true, mensagem: 'Pedido inserido com sucesso!', pedido: result.rows[0] });
-    } catch (error) {
-        console.error('Erro ao criar pedido:', error);
-        if (error.code === '23503') {
-            return res.status(400).json({ sucesso: false, mensagem: 'cliente informado não existe no cadastro.' });
-        }
-        res.status(500).json({ sucesso: false, mensagem: 'Erro ao inserir pedido no banco de dados.' });
-    }
-};
-
-// Atualizar pedido
+// Pedido manual usa a mesma regra de negócio do checkout.
+exports.criarPedido = async (req, res) => criarPedido(req, res, true);
+// Depois de registrado, alterar apenas o status preserva itens, valores e pagamento.
 exports.atualizarPedido = async (req, res) => {
-    try {
-        const id = parseInt(req.params.id, 10);
-
-        const { data_hora_pedido, status_pedido, id_cliente_pedido, valor_total_pedido, produtos = [] } = req.body;
-        const sql = `
-            UPDATE public.pedido 
-            SET data_hora = $1, 
-                status = $2, 
-                id_cliente = $3, 
-                valor_total = $4 
-            WHERE id_pedido = $5
-            RETURNING *
-        `;
-
-        const values = [
-            data_hora_pedido,
-            status_pedido,
-            id_cliente_pedido,
-            valor_total_pedido,
-            id
-        ];
-
-
-        const result = await query(sql, values);
-        if (result.rows.length === 0) {
-            return res.status(404).json({ sucesso: false, mensagem: 'Pedido não encontrado.' });
-        }
-        await query(
-            `DELETE FROM public.item_pedido
-     WHERE id_pedido = $1`,
-            [id]
-        );
-
-        for (let produto of produtos || []) {
-            const subtotal = produto.preco_produto * produto.quantidade;
-
-            await query(
-                `INSERT INTO public.item_pedido
-        (id_pedido, id_produto, quantidade, preco_unitario, subtotal)
-        VALUES ($1, $2, $3, $4, $5)`,
-                [
-                    id,
-                    produto.id_produto,
-                    produto.quantidade,
-                    produto.preco_produto,
-                    subtotal
-                ]
-            );
-        }
-
-
-        res.json({ sucesso: true, mensagem: 'Pedido alterado com sucesso!', pedido: result.rows[0] });
-    } catch (error) {
-        console.error('Erro ao atualizar pedido:', error);
-        if (error.code === '23503') {
-            return res.status(400).json({ sucesso: false, mensagem: 'O cliente informado não existe no cadastro.' });
-        }
-        res.status(500).json({ sucesso: false, mensagem: 'Erro ao atualizar pedido.' });
-    }
+    const status = req.body.status_pedido;
+    if (!['Pendente', 'Em preparo', 'Pronto', 'Finalizado', 'Cancelado'].includes(status)) return res.status(400).json({ sucesso: false, mensagem: 'Status inválido.' });
+    let db; try {
+        db = await pool.connect(); await db.query('BEGIN');
+        const r = await db.query('UPDATE pedido SET status=$1 WHERE id_pedido=$2 RETURNING *', [status, req.params.id]);
+        if (!r.rowCount) throw new Error('Pedido não encontrado.');
+        if (status === 'Cancelado') await db.query("UPDATE pagamento SET status='Cancelado' WHERE id_pedido=$1", [req.params.id]);
+        await db.query('COMMIT'); res.json({ sucesso: true, mensagem: 'Status atualizado.', pedido: r.rows[0] });
+    } catch (e) { if (db) await db.query('ROLLBACK'); res.status(400).json({ sucesso: false, mensagem: 'Não foi possível atualizar o pedido.' }); } finally { if (db) db.release(); }
 };
-
-// Deletar pedido
-exports.deletarPedido = async (req, res) => {
-    try {
-        const id = parseInt(req.params.id, 10);
-
-        const pagamento = await query('SELECT 1 FROM public.pagamento WHERE id_pedido = $1', [id]);
-
-        if (pagamento.rows.length > 0) {
-            return res.status(400).json({
-                sucesso: false,
-                mensagem: 'Não é possível excluir o pedido porque ele possui um pagamento associado.'
-            });
-        }
-
-        await query('DELETE FROM public.item_pedido WHERE id_pedido = $1', [id]);
-
-        const resultado = await query('DELETE FROM public.pedido WHERE id_pedido = $1 RETURNING *', [id]);
-
-        if (resultado.rows.length === 0) {
-            return res.status(404).json({
-                sucesso: false,
-                mensagem: 'Pedido não encontrado.'
-            });
-        }
-
-        res.json({
-            sucesso: true,
-            mensagem: 'Pedido excluído com sucesso!'
-        });
-
-    } catch (error) {
-        console.error('Erro ao deletar pedido:', error);
-
-        res.status(500).json({
-            sucesso: false,
-            mensagem: 'Erro ao excluir pedido.'
-        });
-    }
-};
-
-
+// Cancelar mantém o histórico do pedido e pagamento.
+exports.deletarPedido = (req, res) => { req.body = { status_pedido: 'Cancelado' }; return exports.atualizarPedido(req, res); };
 // Finalizar pedido pelo checkout do cliente
-exports.finalizarPedido = async (req, res) => {
-    const conexao = await pool.connect();
+exports.finalizarPedido = (req, res) => criarPedido(req, res, false);
+async function criarPedido(req, res, manual) {
+    let conexao;
 
     try {
+        conexao = await pool.connect();
         const resultadoCliente = await query(
-            'SELECT id_cliente FROM cliente WHERE cpf = $1',
-            [req.usuario.cpf]
+            manual ? 'SELECT id_cliente FROM cliente WHERE id_cliente = $1' : 'SELECT id_cliente FROM cliente WHERE cpf = $1',
+            [manual ? req.body.id_cliente_pedido : req.usuario.cpf]
         );
 
         if (resultadoCliente.rows.length === 0) {
@@ -250,10 +100,10 @@ exports.finalizarPedido = async (req, res) => {
         const id_cliente = resultadoCliente.rows[0].id_cliente;
         const produtos = req.body.produtos;
 
-        if (req.usuario.perfil !== 'cliente' || !id_cliente) {
+        if (req.usuario.perfil !== (manual ? 'funcionario' : 'cliente') || !id_cliente) {
             return res.status(403).json({
                 sucesso: false,
-                mensagem: 'Somente clientes podem realizar pedidos.'
+                mensagem: 'Informe um cliente para o pedido.'
             });
         }
 
@@ -288,7 +138,7 @@ exports.finalizarPedido = async (req, res) => {
         const resultadoProdutos = await conexao.query(
             `SELECT id_produto, preco_produto
              FROM public.produto
-             WHERE id_produto = ANY($1::int[])`,
+             WHERE id_produto = ANY($1::int[]) AND ativo = TRUE`,
             [ids]
         );
 
@@ -362,23 +212,43 @@ exports.finalizarPedido = async (req, res) => {
             throw new Error('Forma de pagamento inválida.');
         }
 
+        let pix = null;
+
+        if (!manual && forma_pagamento === 'Pix') {
+
+            pix = await gerarPix(
+                pedido.id_pedido,
+                valorTotal
+            );
+        }
+
         await conexao.query(
             `INSERT INTO public.pagamento
-        (id_pedido, forma_pagamento, valor, status)
-     VALUES ($1, $2, $3, $4)`,
-            [pedido.id_pedido, forma_pagamento, valorTotal, 'Pendente']
+        (id_pedido, forma_pagamento, valor, status, asaas_id)
+     VALUES ($1, $2, $3, $4, $5)`,
+            [
+                pedido.id_pedido,
+                forma_pagamento,
+                valorTotal,
+                'Pendente',
+                pix ? pix.id : null
+            ]
         );
+
+        const qrCode = pix ? pix.qrCode : null;
 
         await conexao.query('COMMIT');
 
         res.status(201).json({
             sucesso: true,
             mensagem: 'Pedido realizado com sucesso!',
-            pedido
+            pedido,
+            qrCode,
+            pixCopiaCola: pix ? pix.copiaCola : null
         });
 
     } catch (error) {
-        await conexao.query('ROLLBACK');
+        if (conexao) await conexao.query('ROLLBACK');
 
         console.error('Erro ao finalizar pedido:', error);
 
@@ -388,6 +258,91 @@ exports.finalizarPedido = async (req, res) => {
         });
 
     } finally {
-        conexao.release();
+        if (conexao) conexao.release();
+    }
+};
+
+// Histórico exclusivo da conta de cliente autenticada.
+exports.meusPedidos = async (req, res) => {
+    if (req.usuario.perfil !== 'cliente') return res.status(403).json({ mensagem: 'Acesso exclusivo de clientes.' });
+    try {
+        const r = await query(`SELECT pe.*,pg.forma_pagamento,pg.status AS status_pagamento FROM pedido pe JOIN cliente c ON c.id_cliente=pe.id_cliente LEFT JOIN pagamento pg ON pg.id_pedido=pe.id_pedido WHERE c.cpf=$1 ORDER BY pe.id_pedido DESC`, [req.usuario.cpf]);
+        for (const pedido of r.rows) { const itens = await query('SELECT pr.nome_produto,i.quantidade,i.preco_unitario,i.subtotal FROM item_pedido i JOIN produto pr ON pr.id_produto=i.id_produto WHERE i.id_pedido=$1', [pedido.id_pedido]); pedido.itens = itens.rows; }
+        res.json({ sucesso: true, pedidos: r.rows });
+    } catch (e) { res.status(500).json({ mensagem: 'Não foi possível consultar pedidos.' }); }
+};
+exports.confirmarPagamento = async (req, res) => {
+
+    if (req.usuario.perfil !== 'cliente') {
+        return res.status(403).json({
+            mensagem: 'Acesso exclusivo de clientes.'
+        });
+    }
+
+    try {
+
+        const resultado = await query(
+            `SELECT pg.*
+             FROM pagamento pg
+             JOIN pedido pe ON pe.id_pedido = pg.id_pedido
+             JOIN cliente c ON c.id_cliente = pe.id_cliente
+             WHERE pe.id_pedido = $1
+               AND c.cpf = $2
+               AND pe.status <> 'Cancelado'
+               AND pg.status = 'Pendente'`,
+            [req.params.id, req.usuario.cpf]
+        );
+
+        if (!resultado.rowCount) {
+            return res.status(400).json({
+                mensagem: 'Pagamento indisponível.'
+            });
+        }
+
+        const pagamento = resultado.rows[0];
+
+        if (pagamento.asaas_id) {
+
+            const confirmado = await confirmarPix(
+                pagamento.asaas_id
+            );
+
+            if (!confirmado) {
+                return res.status(400).json({
+                    mensagem: 'O Asaas ainda não confirmou o pagamento.'
+                });
+            }
+        }
+
+        const atualizado = await query(
+            `UPDATE pagamento pg
+             SET status = 'Confirmado'
+             FROM pedido pe
+             WHERE pg.id_pagamento = $1
+               AND pg.id_pedido = pe.id_pedido
+               AND pe.status <> 'Cancelado'
+               AND pg.status = 'Pendente'
+             RETURNING pg.id_pagamento`,
+            [pagamento.id_pagamento]
+        );
+
+        if (!atualizado.rowCount) {
+            return res.status(409).json({
+                mensagem: 'O pagamento não está mais pendente.'
+            });
+        }
+
+        res.json({
+            sucesso: true,
+            mensagem: 'Pagamento de teste confirmado!'
+        });
+
+    } catch (erro) {
+
+        console.error('Erro ao confirmar pagamento:', erro.message);
+
+        res.status(500).json({
+            mensagem: 'Não foi possível confirmar o pagamento.'
+        });
     }
 };

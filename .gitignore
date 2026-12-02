@@ -1,5 +1,4 @@
-.neon
+.neon/
 .env
 .env.local
 node_modules/
-imagens/

@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="pedido.css">
     <link rel="stylesheet" href="../base.css">
     <link rel="stylesheet" href="pedido.css">
+    <link rel="stylesheet" href="/frontend/admin.css">
 </head>
 
 <body onload="inicializacao()">
@@ -35,7 +36,7 @@
                 <input type="button" value="Procure" id="btProcure" onclick="procure()">
                 <input type="button" value="Inserir" id="btInserir" onclick="inserir()" style="display:none;">
                 <input type="button" value="Alterar" id="btAlterar" onclick="alterar()" style="display:none;">
-                <input type="button" value="Excluir" id="btExcluir" onclick="excluir()" style="display:none;">
+                <input type="button" value="Cancelar pedido" id="btExcluir" onclick="excluir()" style="display:none;">
             </div>
 
             <label for="inputData_Hora_Pedido">Data e Hora</label>
@@ -51,8 +52,8 @@
                 <option value="Cancelado">Cancelado</option>
             </select>
 
-            <label for="inputId_Cliente_Pedido">ID do Cliente</label>
-            <input type="number" id="inputId_Cliente_Pedido" min="1" placeholder="Ex: 1">
+            <label for="inputId_Cliente_Pedido">Cliente</label>
+            <select id="inputId_Cliente_Pedido"><option value="">Selecione um cliente</option></select><label for="formaPagamento">Forma de pagamento</label><select id="formaPagamento"><option>Pix</option><option>Dinheiro</option><option>Credito</option><option>Debito</option></select>
 
             <label for="inputValor_Total_Pedido">Valor Total</label>
             <input type="number" id="inputValor_Total_Pedido" min="0" step="0.01" placeholder="Ex: 35.00">
@@ -90,7 +91,8 @@
 
         <section>
             <h4>Pedidos Cadastrados</h4>
-            <div id="outputSaida">Carregando...</div>
+            <div class="admin-pesquisa"><input id="pesquisaAdmin" type="search" placeholder="Pesquisar registros..." oninput="renderizarRegistros()"><button type="button" onclick="novoRegistro()">Novo registro</button></div>
+            <label>Data <input type="date" id="filtroData" onchange="renderizarRegistros()"></label><label>Status <select id="filtroStatus" onchange="renderizarRegistros()"><option value="">Todos</option><option>Pendente</option><option>Em preparo</option><option>Pronto</option><option>Finalizado</option><option>Cancelado</option></select></label><div id="outputSaida">Carregando...</div>
         </section>
     </main>
 
@@ -98,6 +100,7 @@
         <p>Yanara Karczetski de Lima — M32A — 2026</p>
     </footer>
 
+    <script src="/frontend/admin.js"></script>
     <script src="pedido.js"></script>
 </body>
 

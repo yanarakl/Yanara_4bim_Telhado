@@ -1,378 +1,72 @@
-const URL_API = 'http://localhost:3001';
+const URL_API = location.port === '5500'
+    ? location.protocol + '//' + location.hostname + ':3001'
+    : location.origin;
+
 let pessoa = null;
 let oQueEstaFazendo = '';
+let registrosAdmin = [];
+
+const campo = id => document.getElementById(id);
 
 function abrirMenu() {
-    window.location = "/frontend/menu/menu.html";
-};
+    location.href = '/frontend/menu/menu.html';
+}
+
+function abrirCategoria() {
+    location.href = '/frontend/categoria/categoria.html';
+}
+
 function abrirProduto() {
-    window.location = "/frontend/produto/produto.html";
-};
+    location.href = '/frontend/produto/produto.html';
+}
+
 function abrirPessoa() {
-    window.location = "/frontend/pessoa/pessoa.html";
-};
+    location.href = '/frontend/pessoa/pessoa.html';
+}
+
 function abrirPedido() {
-    window.location = "/frontend/pedido/pedido.html";
-};
+    location.href = '/frontend/pedido/pedido.html';
+}
+
 function abrirPagamento() {
-    window.location = "/frontend/pagamento/pagamento.html";
-};
-
-function controlarCargo() {
-    const funcionario = document.getElementById("checkboxFuncionario").checked;
-    const campoCargo = document.getElementById("cargo_id_cargo");
-
-    campoCargo.style.display = funcionario ? "inline" : "none";
-    campoCargo.disabled = !funcionario;
-}
-
-async function procurePorChavePrimaria(chave) {
-    try {
-        const resposta = await fetch(`${URL_API}/pessoa/${chave}`);
-        const data = await resposta.json();
-        return data.sucesso ? data.pessoa : null;
-    } catch (erro) {
-        return null;
-    }
-}
-
-async function procure() {
-    const cpf = document.getElementById("InputCpf").value;
-    if (cpf === '') {
-        mostrarAviso("O CPF não pode ficar vazio.");
-        return;
-    }
-
-    pessoa = await procurePorChavePrimaria(cpf);
-    oQueEstaFazendo = '';
-
-    if (pessoa) {
-        mostrarDadosPessoa(pessoa);
-        visibilidadeDosBotoes('inline', 'none', 'inline', 'inline', 'none');
-        mostrarAviso("Achou no banco, pode alterar ou excluir");
-    } else {
-        limparAtributos();
-        visibilidadeDosBotoes('inline', 'inline', 'none', 'none', 'none');
-        mostrarAviso("Não achou no banco, pode inserir");
-    }
-}
-
-function inserir() {
-    oQueEstaFazendo = 'inserindo';
-    bloquearAtributos(false);
-    visibilidadeDosBotoes('none', 'none', 'none', 'none', 'inline');
-    mostrarAviso("INSERINDO - Preencha os dados e clique em salvar");
-}
-
-function alterar() {
-    oQueEstaFazendo = 'alterando';
-    bloquearAtributos(false);
-    visibilidadeDosBotoes('none', 'none', 'none', 'none', 'inline');
-    mostrarAviso("ALTERANDO - Altere os dados e clique em salvar");
-}
-
-function excluir() {
-    bloquearAtributos(true);
-    visibilidadeDosBotoes('none', 'none', 'none', 'none', 'inline');
-    oQueEstaFazendo = 'excluindo';
-    mostrarAviso("EXCLUINDO - Clique em salvar para confirmar a exclusão");
-}
-
-async function funcaoEhFuncionario(cpf) {
-    const resp = await fetch(`${URL_API}/funcionario/${cpf}`);
-
-    if (resp.status === 404) {
-        return false;
-    }
-
-    if (!resp.ok) {
-        throw new Error("Erro ao consultar funcionário.");
-    }
-
-    return true;
-}
-
-async function funcaoEhCliente(cpf) {
-    const resp = await fetch(`${URL_API}/cliente/${cpf}`);
-
-    if (resp.status === 404) {
-        return false;
-    }
-
-    if (!resp.ok) {
-        throw new Error("Erro ao consultar cliente.");
-    }
-
-    return true;
-}
-
-async function salvar() {
-    const cpf = document.getElementById("InputCpf").value;
-    const nome = document.getElementById("InputNome").value;
-    const telefone = document.getElementById("InputTelefone").value;
-    const email = document.getElementById("InputEmail").value;
-    const senha = document.getElementById("InputSenha").value;
-
-    const funcionario = document.getElementById("checkboxFuncionario").checked;
-    const cliente = document.getElementById("checkboxCliente").checked;
-    const cargo = document.getElementById("cargo_id_cargo").value;
-
-    if (telefone.length !== 11) {
-        mostrarAviso("O telefone deve ter 11 dígitos, incluindo o DDD.");
-        return;
-    }
-
-    if (!cpfValido(cpf)) {
-        mostrarAviso("CPF inválido!");
-        return;
-    }
-
-    if (funcionario && cargo === '') {
-        mostrarAviso("Selecione um cargo para o funcionário.");
-        return;
-    }
-
-    const dadosPessoa = { cpf, nome, telefone, email, senha };
-    const dadosPessoaSenha = { cpf, nome, telefone, email };
-    const dadosFuncionario = { cpf, cargo };
-    const dadosCliente = { cpf };
-
-    try {
-        if (oQueEstaFazendo === 'inserindo') {
-
-            const resp = await fetch(`${URL_API}/pessoa`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(dadosPessoa)
-            });
-
-            const data = await resp.json();
-
-            if (!data.sucesso) {
-                return mostrarAviso(data.mensagem);
-            }
-
-            if (funcionario) {
-                const respo = await fetch(`${URL_API}/funcionario`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(dadosFuncionario)
-                });
-
-                const dataFuncionario = await respo.json();
-
-                if (!dataFuncionario.sucesso) {
-                    return mostrarAviso(dataFuncionario.mensagem);
-                }
-            }
-
-            if (cliente) {
-                const respoCliente = await fetch(`${URL_API}/cliente`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(dadosCliente)
-                });
-
-                const dataCliente = await respoCliente.json();
-
-                if (!dataCliente.sucesso) {
-                    return mostrarAviso(dataCliente.mensagem);
-                }
-            }
-
-            mostrarAviso("Inserido no Banco de Dados com sucesso!");
-        }
-
-        else if (oQueEstaFazendo === 'alterando') {
-
-            const resp = await fetch(`${URL_API}/pessoa/${cpf}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(dadosPessoaSenha)
-            });
-
-            const data = await resp.json();
-
-            if (!data.sucesso) {
-                return mostrarAviso(data.mensagem);
-            }
-
-            // Verifica se já existe um vínculo de funcionário
-            const jaEhFuncionario = await funcaoEhFuncionario(cpf);
-
-            if (funcionario) {
-                if (jaEhFuncionario) {
-                    const respo = await fetch(`${URL_API}/funcionario/${cpf}`, {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(dadosFuncionario)
-                    });
-
-                    const dataFuncionario = await respo.json();
-
-                    if (!dataFuncionario.sucesso) {
-                        return mostrarAviso(dataFuncionario.mensagem);
-                    }
-                } else {
-                    const respo = await fetch(`${URL_API}/funcionario`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(dadosFuncionario)
-                    });
-
-                    const dataFuncionario = await respo.json();
-
-                    if (!dataFuncionario.sucesso) {
-                        return mostrarAviso(dataFuncionario.mensagem);
-                    }
-                }
-            } else if (jaEhFuncionario) {
-                await fetch(`${URL_API}/funcionario/${cpf}`, {
-                    method: 'DELETE'
-                });
-            }
-
-            // Verifica se já existe um vínculo de cliente
-            const jaEhCliente = await funcaoEhCliente(cpf);
-
-            if (cliente) {
-                if (jaEhCliente) {
-                    const respoCliente = await fetch(`${URL_API}/cliente/${cpf}`, {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(dadosCliente)
-                    });
-
-                    const dataCliente = await respoCliente.json();
-
-                    if (!dataCliente.sucesso) {
-                        return mostrarAviso(dataCliente.mensagem);
-                    }
-                } else {
-                    const respoCliente = await fetch(`${URL_API}/cliente`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(dadosCliente)
-                    });
-
-                    const dataCliente = await respoCliente.json();
-
-                    if (!dataCliente.sucesso) {
-                        return mostrarAviso(dataCliente.mensagem);
-                    }
-                }
-            } else if (jaEhCliente) {
-                await fetch(`${URL_API}/cliente/${cpf}`, {
-                    method: 'DELETE'
-                });
-            }
-
-            mostrarAviso("Alterado no Banco de Dados com sucesso!");
-        }
-
-        else if (oQueEstaFazendo === 'excluindo') {
-
-            if (await funcaoEhFuncionario(cpf)) {
-                await fetch(`${URL_API}/funcionario/${cpf}`, {
-                    method: 'DELETE'
-                });
-            }
-
-            if (await funcaoEhCliente(cpf)) {
-                await fetch(`${URL_API}/cliente/${cpf}`, {
-                    method: 'DELETE'
-                });
-            }
-
-            const resp = await fetch(`${URL_API}/pessoa/${cpf}`, {
-                method: 'DELETE'
-            });
-
-            const data = await resp.json();
-
-            if (!data.sucesso) {
-                return mostrarAviso(data.mensagem);
-            }
-
-            mostrarAviso("Excluído do Banco de Dados com sucesso!");
-        }
-
-        visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');
-        limparAtributos();
-        document.getElementById("InputCpf").value = "";
-        listar();
-
-    } catch (erro) {
-        mostrarAviso("Erro ao realizar a operação: " + erro.message);
-    }
-}
-
-async function listar() {
-    try {
-        const resposta = await fetch(`${URL_API}/pessoa/listar`);
-
-        const data = await resposta.json();
-
-        if (data.sucesso) {
-            let texto = "";
-
-            for (let linha of data.pessoas) {
-                texto += `
-                    <div class="pessoa-card">
-                        <span class="pessoa-cpf">CPF: ${linha.cpf}</span>
-
-                        <div class="pessoa-info">
-                            <h5>${linha.nome}</h5>
-                            <p>Telefone: ${linha.telefone}</p>
-                            <p>E-mail: ${linha.email}</p>
-                        </div>
-                    </div>
-                `;
-            }
-
-            document.getElementById("outputSaida").innerHTML =
-                texto || "Nenhuma pessoa cadastrada.";
-        } else {
-            document.getElementById("outputSaida").innerHTML =
-                `Erro no banco: ${data.mensagem}`;
-        }
-
-    } catch (erro) {
-        console.error("Erro ao listar:", erro);
-        document.getElementById("outputSaida").innerHTML =
-            "Servidor offline ou erro de conexão (CORS).";
-    }
-}
-
-function cancelarOperacao() {
-    limparAtributos();
-    bloquearAtributos(true);
-    visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');
-    mostrarAviso("Cancelou a operação");
+    location.href = '/frontend/pagamento/pagamento.html';
 }
 
 function mostrarAviso(mensagem) {
-    document.getElementById("divAviso").innerHTML = mensagem;
+    campo('divAviso').textContent = mensagem;
 }
 
-function mostrarDadosPessoa(u) {
-    document.getElementById("InputCpf").value = u.cpf;
-    document.getElementById("InputNome").value = u.nome;
-    document.getElementById("InputTelefone").value = u.telefone;
-    document.getElementById("InputEmail").value = u.email;
-    document.getElementById("InputSenha").value = "";
+function controlarCargo() {
+    const cargo = campo('cargo_id_cargo');
 
-    document.getElementById("checkboxFuncionario").checked =
-        u.id_funcionario !== null;
+    cargo.hidden = !campo('checkboxFuncionario').checked;
 
-    document.getElementById("checkboxCliente").checked =
-        u.id_cliente !== null;
+    cargo.disabled = cargo.hidden ||
+        !['inserindo', 'alterando'].includes(oQueEstaFazendo);
+}
 
-    if (u.id_funcionario !== null) {
-        document.getElementById("cargo_id_cargo").value = u.cargo;
-    }
+function visibilidadeDosBotoes(p, i, a, e, s) {
+    campo('btProcure').style.display = p;
+    campo('btInserir').style.display = i;
+    campo('btAlterar').style.display = a;
+    campo('btExcluir').style.display = e;
+    campo('btSalvar').style.display = s;
+    campo('btCancelar').style.display = s;
+}
 
-    bloquearAtributos(true);
+function bloquearAtributos(bloquear) {
+    [
+        'InputNome',
+        'InputTelefone',
+        'InputEmail',
+        'checkboxCliente',
+        'checkboxFuncionario'
+    ].forEach(id => {
+        campo(id).disabled = bloquear;
+    });
+
+    campo('InputCpf').readOnly = oQueEstaFazendo !== '';
+
     controlarCargo();
 }
 
@@ -380,68 +74,315 @@ function limparAtributos() {
     pessoa = null;
     oQueEstaFazendo = '';
 
-    document.getElementById("InputCpf").value = "";
-    document.getElementById("InputNome").value = "";
-    document.getElementById("InputTelefone").value = "";
-    document.getElementById("InputEmail").value = "";
-    document.getElementById("InputSenha").value = "";
+    [
+        'InputCpf',
+        'InputNome',
+        'InputTelefone',
+        'InputEmail',
+        'cargo_id_cargo'
+    ].forEach(id => {
+        campo(id).value = '';
+    });
 
-    document.getElementById("checkboxFuncionario").checked = false;
-    document.getElementById("checkboxCliente").checked = false;
-    document.getElementById("cargo_id_cargo").value = "";
+    campo('checkboxCliente').checked = false;
+    campo('checkboxFuncionario').checked = false;
 
     bloquearAtributos(true);
-    controlarCargo();
 }
 
-function bloquearAtributos(soLeitura) {
-    document.getElementById("InputCpf").readOnly = !soLeitura;
-    document.getElementById("InputNome").readOnly = soLeitura;
-    document.getElementById("InputTelefone").readOnly = soLeitura;
-    document.getElementById("InputEmail").readOnly = soLeitura;
-    document.getElementById("InputSenha").readOnly =
-        soLeitura || oQueEstaFazendo !== "inserindo";
-    document.getElementById("checkboxFuncionario").disabled = soLeitura;
-    document.getElementById("checkboxCliente").disabled = soLeitura;
-    document.getElementById("cargo_id_cargo").disabled = soLeitura;
+function mostrarDadosPessoa(p) {
+    pessoa = p;
+
+    campo('InputCpf').value = p.cpf;
+    campo('InputNome').value = p.nome || '';
+    campo('InputTelefone').value = p.telefone || '';
+    campo('InputEmail').value = p.email || '';
+
+    campo('checkboxCliente').checked = p.id_cliente != null;
+    campo('checkboxFuncionario').checked = p.id_funcionario != null;
+
+    const cargo = campo('cargo_id_cargo');
+
+    if (p.cargo && ![...cargo.options].some(x => x.value === p.cargo)) {
+        cargo.add(new Option(p.cargo, p.cargo));
+    }
+
+    cargo.value = p.cargo || '';
+
+    bloquearAtributos(true);
 }
 
-function visibilidadeDosBotoes(btP, btI, btA, btE, btS) {
-    document.getElementById("btProcure").style.display = btP;
-    document.getElementById("btInserir").style.display = btI;
-    document.getElementById("btAlterar").style.display = btA;
-    document.getElementById("btExcluir").style.display = btE;
-    document.getElementById("btSalvar").style.display = btS;
-    document.getElementById("btCancelar").style.display = btS;
+async function procurePorChavePrimaria(cpf) {
+    const resposta = await fetch(
+        `${URL_API}/pessoa/${encodeURIComponent(cpf)}`,
+        { credentials: 'include' }
+    );
+
+    if (resposta.status === 404) return null;
+
+    const data = await resposta.json();
+
+    if (!resposta.ok || !data.sucesso) {
+        throw new Error(data.mensagem || 'Erro ao procurar.');
+    }
+
+    return data.pessoa;
 }
-function cpfValido(cpf) {
-    cpf = cpf.replace(/\D/g, '');
 
-    if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) {
-        return false;
-    }
+async function procure() {
+    const cpf = campo('InputCpf').value.replace(/\D/g, '');
 
-    let soma = 0;
-    for (let i = 0; i < 9; i++) {
-        soma += parseInt(cpf[i]) * (10 - i);
-    }
+    limparAtributos();
 
-    let resto = (soma * 10) % 11;
-    if (resto === 10) {
-        resto = 0;
-    }
-    if (resto !== parseInt(cpf[9])) {
-        return false;
+    campo('InputCpf').value = cpf;
+
+    visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');
+
+    if (cpf.length !== 11) {
+        mostrarAviso('Informe um CPF com 11 dígitos.');
+        return;
     }
 
-    soma = 0;
-    for (let i = 0; i < 10; i++) {
-        soma += parseInt(cpf[i]) * (11 - i);
-    }
+    try {
+        const p = await procurePorChavePrimaria(cpf);
 
-    resto = (soma * 10) % 11;
-    if (resto === 10) {
-        resto = 0;
+        if (p) {
+            mostrarDadosPessoa(p);
+
+            visibilidadeDosBotoes('inline', 'none', 'inline', 'inline', 'none');
+
+            mostrarAviso('Pessoa encontrada. Pode alterar ou excluir.');
+
+        } else {
+            limparAtributos();
+
+            campo('InputCpf').value = cpf;
+
+            visibilidadeDosBotoes('inline', 'inline', 'none', 'none', 'none');
+
+            mostrarAviso('Pessoa não encontrada. Pode inserir.');
+        }
+
+    } catch (erro) {
+        limparAtributos();
+
+        campo('InputCpf').value = cpf;
+
+        visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');
+
+        mostrarAviso(erro.message);
     }
-    return resto === parseInt(cpf[10]);
 }
+
+function inserir() {
+    oQueEstaFazendo = 'inserindo';
+
+    bloquearAtributos(false);
+
+    visibilidadeDosBotoes('none', 'none', 'none', 'none', 'inline');
+
+    mostrarAviso(
+        'Preencha os dados e salve. A senha será criada no primeiro acesso.'
+    );
+}
+
+function alterar() {
+    oQueEstaFazendo = 'alterando';
+
+    bloquearAtributos(false);
+
+    visibilidadeDosBotoes('none', 'none', 'none', 'none', 'inline');
+
+    mostrarAviso('Altere os dados e salve.');
+}
+
+function excluir() {
+    oQueEstaFazendo = 'excluindo';
+
+    bloquearAtributos(true);
+
+    visibilidadeDosBotoes('none', 'none', 'none', 'none', 'inline');
+
+    mostrarAviso('Clique em Salvar para confirmar a exclusão.');
+}
+
+function cancelarOperacao() {
+    limparAtributos();
+
+    visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');
+
+    mostrarAviso('Operação cancelada.');
+}
+
+async function salvar() {
+    const dados = {
+        cpf: campo('InputCpf').value.replace(/\D/g, ''),
+        nome: campo('InputNome').value,
+        telefone: campo('InputTelefone').value,
+        email: campo('InputEmail').value,
+        cliente: campo('checkboxCliente').checked,
+        funcionario: campo('checkboxFuncionario').checked,
+        cargo: campo('cargo_id_cargo').value
+    };
+
+    const op = oQueEstaFazendo;
+
+    if (!op) return;
+
+    if (op === 'excluindo' && !confirm('Excluir esta pessoa?')) return;
+
+    campo('btSalvar').disabled = true;
+
+    try {
+        const resposta = await requisicao(
+            `${URL_API}/pessoa${
+                op === 'inserindo'
+                    ? ''
+                    : '/' + encodeURIComponent(pessoa.cpf)
+            }`,
+            {
+                method: op === 'inserindo'
+                    ? 'POST'
+                    : op === 'alterando'
+                        ? 'PUT'
+                        : 'DELETE',
+
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+
+                body: JSON.stringify(dados)
+            }
+        );
+
+        const data = await resposta.json();
+
+        if (!data.sucesso) {
+            mostrarAviso(data.mensagem);
+            return;
+        }
+
+        cancelarOperacao();
+
+        mostrarAviso(data.mensagem);
+
+        await listar();
+
+    } catch (erro) {
+        mostrarAviso(erro.message);
+
+    } finally {
+        campo('btSalvar').disabled = false;
+    }
+}
+
+async function listar() {
+    try {
+        const resposta = await requisicao(`${URL_API}/pessoa/listar`);
+
+        const data = await resposta.json();
+
+        registrosAdmin = data.pessoas;
+
+        renderizarRegistros();
+
+    } catch (erro) {
+        campo('outputSaida').textContent = erro.message;
+    }
+}
+
+function renderizarRegistros() {
+    const busca = normalizar(campo('pesquisaAdmin').value);
+    const filtro = campo('filtroPerfil').value;
+
+    const registros = registrosAdmin.filter(p =>
+        normalizar(Object.values(p).join(' ')).includes(busca) &&
+        (!filtro || p['id_' + filtro] != null)
+    );
+
+    const saida = campo('outputSaida');
+
+    saida.innerHTML = '';
+
+    for (const p of registros) {
+        const card = document.createElement('div');
+
+        card.className = 'admin-registro';
+
+        card.innerHTML = `
+            <h4>${escapar(p.nome)}</h4>
+
+            <p>
+                CPF: ${escapar(p.cpf)} |
+                ${escapar(p.email)}
+            </p>
+
+            <p>
+                ${p.id_cliente != null ? 'Cliente ' : ''}
+                ${p.id_funcionario != null
+                    ? 'Funcionário — ' + escapar(p.cargo)
+                    : ''}
+            </p>
+        `;
+
+        const acoes = document.createElement('div');
+
+        acoes.className = 'admin-acoes';
+
+        for (const [rotulo, acao] of [
+            ['Selecionar', null],
+            ['Alterar', alterar],
+            ['Excluir', excluir]
+        ]) {
+            acoes.appendChild(botaoRegistro(rotulo, () => {
+                if (oQueEstaFazendo &&
+                    !confirm('Descartar a operação atual?')) return;
+
+                oQueEstaFazendo = '';
+
+                mostrarDadosPessoa(p);
+
+                visibilidadeDosBotoes('inline', 'none', 'inline', 'inline', 'none');
+
+                if (acao) acao();
+
+                campo('InputCpf').scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center'
+                });
+            }));
+        }
+
+        card.appendChild(acoes);
+        saida.appendChild(card);
+    }
+
+    if (!registros.length) {
+        saida.textContent = 'Nenhum registro encontrado.';
+    }
+}
+
+campo('InputCpf').addEventListener('input', () => {
+    if (!oQueEstaFazendo) {
+        const cpf = campo('InputCpf').value;
+
+        limparAtributos();
+
+        campo('InputCpf').value = cpf;
+
+        visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');
+
+        mostrarAviso('Clique em Procure.');
+    }
+});
+
+campo('btInserir').onclick = inserir;
+
+document.querySelectorAll('.admin-pesquisa button').forEach(botao => {
+    if (botao.textContent.trim() === 'Novo registro') {
+        botao.remove();
+    }
+});
+
+bloquearAtributos(true);
+visibilidadeDosBotoes('inline', 'none', 'none', 'none', 'none');

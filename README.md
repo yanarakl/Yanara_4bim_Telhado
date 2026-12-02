@@ -1,4 +1,4 @@
-# Restaurante Studio Ghibli
+# O Telhado — Restaurante temático
 
 Projeto desenvolvido para a disciplina de Desenvolvimento Web 1, referente ao 4º bimestre de 2026. A aplicação consiste em um restaurante temático inspirado nos filmes do Studio Ghibli, simulando o funcionamento de um estabelecimento real por meio de uma plataforma web.
 
@@ -17,11 +17,16 @@ A aplicação possui duas áreas principais: a visão do cliente, na qual é pos
 - Adição e remoção de produtos do carrinho.
 - Alteração da quantidade de produtos.
 - Visualização e edição dos dados do perfil.
-- Estrutura de finalização de pedidos.
+- Finalização de pedidos com escolha da forma de pagamento.
+- Consulta ao histórico e ao status dos pedidos.
+- Recuperação de senha e primeiro acesso por código enviado por e-mail.
+- Login e logout com diferenciação entre os perfis de cliente e funcionário.
 
 ### Área administrativa
 - Acesso restrito por login.
-- Gerenciamento de produtos e categorias.
+- Gerenciamento de produtos, categorias, pessoas, pedidos e pagamentos.
+- Cadastro de clientes e funcionários, com controle dos respectivos perfis.
+- Consulta e atualização do status de pedidos e pagamentos.
 - Cadastro, edição, consulta e exclusão de registros.
 - Gerenciamento de imagens dos produtos.
 
@@ -34,6 +39,11 @@ A aplicação possui duas áreas principais: a visão do cliente, na qual é pos
 - **Express:** gerenciamento das rotas e requisições.
 - **PostgreSQL:** armazenamento e gerenciamento dos dados.
 
+- **Neon:** hospedagem do banco PostgreSQL.
+- **Nodemailer:** envio de e-mails de verificação via SMTP.
+- **bcrypt:** proteção das senhas por hash.
+- **Multer:** recebimento de imagens dos produtos.
+
 ## Organização do projeto
 
 O projeto está dividido em duas partes principais:
@@ -41,7 +51,7 @@ O projeto está dividido em duas partes principais:
 - **Frontend:** contém as páginas HTML, arquivos CSS e JavaScript responsáveis pela interface e interação com o usuário.
 - **Backend:** contém a configuração do servidor, conexão com o banco de dados, rotas, controllers e middlewares.
 
-O backend utiliza o padrão MVC, separando as responsabilidades de cada parte da aplicação:
+A organização segue o padrão MVC, inspirado no projeto Candyshop utilizado na disciplina, separando as responsabilidades de cada parte da aplicação:
 - **Model:** responsável pela interação com os dados do banco.
 - **View:** corresponde à interface apresentada ao usuário.
 - **Controller:** responsável por processar as requisições e executar as regras de negócio.
@@ -62,6 +72,7 @@ As principais tabelas são:
 | `pedido` | Registra os pedidos realizados. |
 | `item_pedido` | Armazena os produtos pertencentes a cada pedido. |
 | `pagamento` | Registra as informações de pagamento dos pedidos. |
+| `codigo_verificacao` | Armazena informações temporárias de verificação por e-mail. |
 
 ### Diagrama do banco de dados
 
@@ -70,42 +81,62 @@ erDiagram
     PESSOA ||--o| CLIENTE : possui
     PESSOA ||--o| FUNCIONARIO : possui
     CATEGORIA ||--o{ PRODUTO : possui
-    CLIENTE ||--o{ PEDIDO : realiza
+    CLIENTE o|--o{ PEDIDO : realiza
     PEDIDO ||--o{ ITEM_PEDIDO : contem
     PRODUTO ||--o{ ITEM_PEDIDO : participa
     PEDIDO ||--o| PAGAMENTO : possui
 ```
 
+A tabela `categoria` é independente e possui relacionamento 1:N com `produto`. Os perfis de cliente e funcionário possuem relacionamento 1:1 opcional com pessoa. Cada pedido pode possuir um pagamento, identificado por uma chave estrangeira única. A tabela `item_pedido` associa pedidos aos produtos. A tabela auxiliar `codigo_verificacao` utiliza a chave composta por e-mail e tipo de verificação.
+
+## Identidade visual
+
+A interface utiliza tons de creme, verde-sálvia, verde-musgo, madeira e terracota, com títulos serifados e imagens inspiradas nos filmes do Studio Ghibli. O cardápio está integrado à página inicial, com produtos organizados por categorias. A área administrativa mantém a mesma identidade visual, priorizando a organização dos formulários e registros.
+
 ## Como executar o projeto
 
-Para executar a aplicação localmente, é necessário ter o Node.js e o PostgreSQL instalados.
+### Pré-requisitos
 
-1. Clone o repositório do projeto.
-2. Crie um banco de dados no PostgreSQL.
-3. Execute o arquivo `.sql` disponibilizado no projeto para criar as tabelas e inserir os dados iniciais.
-4. Configure o arquivo `.env` na pasta do backend com as informações de conexão:
+- Node.js e npm.
+- Banco PostgreSQL local ou hospedado no Neon.
+- Conta SMTP configurada, caso sejam utilizadas as funções de verificação por e-mail.
+
+### Instalação
+
+1. Clone o repositório e abra a pasta principal do projeto.
+2. Crie um banco PostgreSQL vazio e execute, nesta ordem, `documentação/tables.sql` e `documentação/insert.sql`.
+3. Configure o arquivo `backend/.env` com os dados do seu banco. Utilize `backend/.env.example` como referência, quando disponível.
 
 ```env
-DB_HOST=localhost
+DB_HOST=seu_host
 DB_PORT=5432
 DB_USER=seu_usuario
 DB_PASSWORD=sua_senha
 DB_NAME=nome_do_banco
+SESSION_SECRET=sua_chave_privada
 ```
 
-5. Abra o terminal na pasta `backend` e instale as dependências:
+Para habilitar o envio de e-mails, configure também `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e, se necessário, `SMTP_FROM`, conforme o provedor utilizado.
+
+4. Na pasta principal, onde está o `package.json`, instale as dependências:
 
 ```bash
 npm install
 ```
 
-6. Inicie o servidor:
+5. Inicie o servidor:
 
 ```bash
-node server.js
+npm start
 ```
 
-7. Abra a pasta do frontend utilizando o Live Server para acessar a aplicação.
+6. Acesse [http://127.0.0.1:3001](http://127.0.0.1:3001) no navegador. O Live Server é opcional; caso utilizado, mantenha o backend em execução.
+
+**Importante:** não execute os scripts de criação e carga inicial novamente em um banco que já possui cadastros. Para atualizar uma instalação antiga, faça backup e verifique o script `documentação/atualizacao.sql` antes de executá-lo. Nunca publique o `.env`, credenciais ou a pasta `node_modules` no GitHub.
+
+## Pagamentos
+
+O sistema apresenta o fluxo de finalização de pedidos e registro de pagamentos para fins acadêmicos. A versão de referência utiliza pagamentos simulados, sem cobrança bancária real.
 
 ## Autoria
 

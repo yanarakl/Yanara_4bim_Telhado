@@ -31,96 +31,15 @@ exports.obterPagamento = async (req, res) => {
     }
 };
 
-// Criar pagamento
-exports.criarPagamento = async (req, res) => {
-    try {
-        const {
-            id_pagamento,
-            id_pedido,
-            forma_pagamento,
-            valor_pagamento,
-            status_pagamento
-        } = req.body;
-
-        if (!id_pedido || !forma_pagamento || !valor_pagamento || !status_pagamento) {
-            return res.status(400).json({ sucesso: false, mensagem: 'Os atributos são obrigatórios.' });
-        }
-
-        const sql = `
-            INSERT INTO public.pagamento (id_pagamento, id_pedido, forma_pagamento, valor, status)
-            VALUES ($1, $2, $3, $4, $5)
-            RETURNING *
-        `;
-
-        const values = [
-            id_pagamento,
-            id_pedido ,
-            forma_pagamento || null,
-            valor_pagamento,
-            status_pagamento || null
-        ];
-
-        const result = await query(sql, values);
-        res.status(201).json({ sucesso: true, mensagem: 'Pagamento inserido com sucesso!', pagamento: result.rows[0] });
-    } catch (error) {
-        console.error('Erro ao criar pagamento:', error);
-        if (error.code === '23503') {
-            return res.status(400).json({ sucesso: false, mensagem: 'cliente informado não existe no cadastro.' });
-        }
-        res.status(500).json({ sucesso: false, mensagem: 'Erro ao inserir pagamento no banco de dados.' });
-    }
+// Inserção manual apenas para pedidos antigos que ainda não possuem pagamento.
+exports.criarPagamento=async(req,res)=>{
+ const {id_pedido,forma_pagamento,status_pagamento}=req.body;
+ if(!['Pix','Dinheiro','Credito','Debito'].includes(forma_pagamento)||!['Pendente','Confirmado','Cancelado'].includes(status_pagamento))return res.status(400).json({mensagem:'Forma ou status inválido.'});
+ try{const r=await query(`INSERT INTO pagamento(id_pedido,forma_pagamento,valor,status) SELECT id_pedido,$2,valor_total,$3 FROM pedido WHERE id_pedido=$1 AND status<>'Cancelado' RETURNING *`,[id_pedido,forma_pagamento,status_pagamento]);if(!r.rowCount)return res.status(400).json({mensagem:'Pedido indisponível.'});res.status(201).json({sucesso:true,pagamento:r.rows[0]});}catch(e){res.status(400).json({mensagem:'Pedido já possui pagamento ou não existe.'});}
 };
-
-// Atualizar pagamento
-exports.atualizarPagamento = async (req, res) => {
-    try {
-        const id = parseInt(req.params.id, 10);
-        console.log("DADOS RECEBIDOS:", req.body);
-        const { id_pedido, forma_pagamento, valor_pagamento, status_pagamento } = req.body;
-        const sql = `
-            UPDATE public.pagamento
-            SET id_pedido = $1, 
-                forma_pagamento = $2, 
-                valor = $3, 
-                status = $4 
-            WHERE id_pagamento = $5
-            RETURNING *
-        `;
-
-        const values = [
-            id_pedido,
-            forma_pagamento,
-            valor_pagamento,
-            status_pagamento,
-            id
-        ];
-
-        const result = await query(sql, values);
-
-        if (result.rows.length === 0) {
-            return res.status(404).json({ sucesso: false, mensagem: 'Pagamento não encontrado.' });
-        }
-
-        res.json({ sucesso: true, mensagem: 'Pagamento alterado com sucesso!', pagamento: result.rows[0] });
-    } catch (error) {
-        console.error('Erro ao atualizar pagamento:', error);
-        if (error.code === '23503') {
-            return res.status(400).json({ sucesso: false, mensagem: 'O cliente informado não existe no cadastro.' });
-        }
-        res.status(500).json({ sucesso: false, mensagem: 'Erro ao atualizar pagamento.' });
-    }
+exports.atualizarPagamento=async(req,res)=>{
+ const status=req.body.status_pagamento;
+ if(!['Pendente','Confirmado','Cancelado'].includes(status))return res.status(400).json({mensagem:'Status inválido.'});
+ try{const r=await query(`UPDATE pagamento pg SET status=$1 FROM pedido pe WHERE pg.id_pedido=pe.id_pedido AND pg.id_pagamento=$2 AND (pe.status<>'Cancelado' OR $1='Cancelado') RETURNING pg.*`,[status,req.params.id]);if(!r.rowCount)return res.status(400).json({mensagem:'Pagamento não encontrado ou pedido cancelado.'});res.json({sucesso:true,pagamento:r.rows[0]});}catch(e){res.status(400).json({mensagem:'Erro ao alterar pagamento.'});}
 };
-
-// Deletar pagamento
-exports.deletarPagamento = async (req, res) => {
-    try {
-        const id = parseInt(req.params.id, 10);
-
-        await query('DELETE FROM public.pagamento WHERE id_pagamento = $1', [id]);
-
-        res.json({ sucesso: true, mensagem: 'Pagamento excluído com sucesso!' });
-    } catch (error) {
-        console.error('Erro ao deletar pagamento:', error);
-        res.status(500).json({ sucesso: false, mensagem: 'Erro ao excluir pagamento.' });
-    }
-};
+exports.deletarPagamento=(req,res)=>{req.body={status_pagamento:'Cancelado'};return exports.atualizarPagamento(req,res);};

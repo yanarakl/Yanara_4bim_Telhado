@@ -1,5 +1,5 @@
 
-const URL_API = 'http://127.0.0.1:3001';
+const URL_API = (location.port==='5500' ? location.protocol+'//'+location.hostname+':3001' : location.origin);
 
 // BUSCAR DADOS DO PERFIL
 async function carregarPerfil() {
@@ -85,7 +85,7 @@ async function atualizarPerfil(evento) {
                 nome,
                 telefone,
                 email,
-                senha
+                senha, codigo: document.getElementById("codigo").value
             })
         });
 
@@ -150,3 +150,5 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('botaoLogout')
         .addEventListener('click', sairDaConta);
 });
+
+document.getElementById('enviarCodigo').addEventListener('click',async()=>{const aviso=document.getElementById('mensagem');try{const r=await fetch(`${URL_API}/auth/codigo`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({tipo:'perfil'})});aviso.textContent=(await r.json()).mensagem;}catch(e){aviso.textContent='Não foi possível enviar.';}});

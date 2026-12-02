@@ -40,13 +40,12 @@ exports.criarCategoria = async (req, res) => {
         }
 
         const sql = `
-            INSERT INTO public.categoria (id_categoria, nome_categoria, descricao_categoria)
-            VALUES ($1, $2, $3)
+            INSERT INTO public.categoria (nome_categoria, descricao_categoria)
+            VALUES ($1, $2)
             RETURNING *
         `;
 
         const result = await query(sql, [
-            id_categoria,
             nome_categoria,
             descricao_categoria
         ]);

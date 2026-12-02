@@ -105,7 +105,11 @@ VALUES
 ('12345678577', 'Atendente'),
 ('12345678739', 'Caixa'),
 ('12345678909', 'Auxiliar de cozinha'),
-('12345679115', 'Cozinheiro');
+('12345679115', 'Cozinheiro'),
+('12345679387', 'Atendente'),
+('12345679549', 'Caixa'),
+('12345679700', 'Cozinheiro'),
+('12345679972', 'Atendente');
 
 
 -- =========================================
@@ -122,15 +126,15 @@ SELECT
     cliente.id_cliente
 FROM (
     VALUES
-    (1, '2026-11-10 12:30:00'::timestamp, 'Entregue', 44.00, '12345678062'),
-    (2, '2026-11-10 13:15:00'::timestamp, 'Entregue', 48.00, '12345678143'),
-    (3, '2026-11-11 11:45:00'::timestamp, 'Entregue', 34.00, '12345678305'),
-    (4, '2026-11-11 14:20:00'::timestamp, 'Entregue', 44.00, '12345678496'),
+    (1, '2026-11-10 12:30:00'::timestamp, 'Finalizado', 44.00, '12345678062'),
+    (2, '2026-11-10 13:15:00'::timestamp, 'Finalizado', 48.00, '12345678143'),
+    (3, '2026-11-11 11:45:00'::timestamp, 'Finalizado', 34.00, '12345678305'),
+    (4, '2026-11-11 14:20:00'::timestamp, 'Finalizado', 44.00, '12345678496'),
     (5, '2026-11-12 12:00:00'::timestamp, 'Pronto', 52.00, '12345678658'),
     (6, '2026-11-12 13:40:00'::timestamp, 'Em preparo', 37.00, '12345678810'),
-    (7, '2026-11-13 12:10:00'::timestamp, 'Entregue', 39.00, '12345679034'),
-    (8, '2026-11-14 15:30:00'::timestamp, 'Entregue', 37.00, '12345679204'),
-    (9, '2026-11-15 11:50:00'::timestamp, 'Entregue', 64.00, '12345679468'),
+    (7, '2026-11-13 12:10:00'::timestamp, 'Finalizado', 39.00, '12345679034'),
+    (8, '2026-11-14 15:30:00'::timestamp, 'Finalizado', 37.00, '12345679204'),
+    (9, '2026-11-15 11:50:00'::timestamp, 'Finalizado', 64.00, '12345679468'),
     (10, '2026-11-16 12:25:00'::timestamp, 'Em preparo', 54.00, '12345679620')
 ) AS dados(id_pedido, data_hora, status, valor_total, cpf)
 JOIN cliente ON cliente.cpf = dados.cpf;
@@ -198,12 +202,26 @@ VALUES
 INSERT INTO pagamento
 (id_pagamento, id_pedido, forma_pagamento, valor, status)
 VALUES
-(1, 1, 'Pix', 44.00, 'Aprovado'),
-(2, 2, 'Cartão', 48.00, 'Aprovado'),
-(3, 3, 'Dinheiro', 34.00, 'Aprovado'),
-(4, 4, 'Pix', 44.00, 'Aprovado'),
-(5, 5, 'Cartão', 52.00, 'Pendente'),
+(1, 1, 'Pix', 44.00, 'Confirmado'),
+(2, 2, 'Credito', 48.00, 'Confirmado'),
+(3, 3, 'Dinheiro', 34.00, 'Confirmado'),
+(4, 4, 'Pix', 44.00, 'Confirmado'),
+(5, 5, 'Credito', 52.00, 'Pendente'),
 (6, 6, 'Pix', 37.00, 'Pendente'),
-(7, 7, 'Dinheiro', 39.00, 'Aprovado'),
-(8, 8, 'Pix', 37.00, 'Aprovado'),
-(9, 9, 'Cartão', 64.00, 'Aprovado');
+(7, 7, 'Dinheiro', 39.00, 'Confirmado'),
+(8, 8, 'Pix', 37.00, 'Confirmado'),
+(9, 9, 'Credito', 64.00, 'Confirmado'),
+(10, 10, 'Pix', 54.00, 'Pendente');
+SELECT setval(pg_get_serial_sequence('pedido', 'id_pedido'), COALESCE((SELECT MAX(id_pedido) FROM pedido), 0) + 1, false);
+
+SELECT setval(pg_get_serial_sequence('pagamento', 'id_pagamento'), COALESCE((SELECT MAX(id_pagamento) FROM pagamento), 0) + 1, false);
+
+SELECT setval(pg_get_serial_sequence('cliente', 'id_cliente'), COALESCE((SELECT MAX(id_cliente) FROM cliente), 0) + 1, false);
+
+SELECT setval(pg_get_serial_sequence('funcionario', 'id_funcionario'), COALESCE((SELECT MAX(id_funcionario) FROM funcionario), 0) + 1, false);
+
+SELECT setval(pg_get_serial_sequence('produto','id_produto'),COALESCE((SELECT MAX(id_produto) FROM produto),0)+1,false);
+SELECT setval(pg_get_serial_sequence('categoria','id_categoria'),COALESCE((SELECT MAX(id_categoria) FROM categoria),0)+1,false);
+-- Totais calculados a partir dos itens da carga inicial.
+UPDATE pedido p SET valor_total=(SELECT SUM(subtotal) FROM item_pedido i WHERE i.id_pedido=p.id_pedido);
+UPDATE pagamento pg SET valor=p.valor_total FROM pedido p WHERE pg.id_pedido=p.id_pedido;

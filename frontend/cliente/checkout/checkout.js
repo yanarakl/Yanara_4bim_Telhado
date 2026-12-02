@@ -1,4 +1,4 @@
-const URL_API = 'http://127.0.0.1:3001';
+const URL_API = (location.port === '5500' ? location.protocol + '//' + location.hostname + ':3001' : location.origin);
 const CHAVE_CARRINHO = 'carrinhoGhibli';
 
 function obterCarrinho() {
@@ -129,10 +129,47 @@ async function finalizarCompra(evento) {
                 <p>Número do pedido: <strong>${dados.pedido.id_pedido}</strong></p>
                 <p>Forma de pagamento: ${formaPagamento}</p>
                 <p>Valor total: ${formatarPreco(dados.pedido.valor_total)}</p>
-                <p>Status do pagamento: Pendente</p>
+                <p id="statusPagamento">Status do pagamento: Pendente</p>
+                ${dados.qrCode ? `
+                    <img id="qrCodePix" alt="QR Code Pix Sandbox" width="220">
+
+                    <p>Pix gerado pelo Asaas — ambiente de testes.</p>
+
+                    <textarea id="pixCopiaCola" readonly></textarea>
+
+                    <button id="copiarPix">Copiar código Pix</button>
+
+                    <p>Não utilize dinheiro real.</p>
+                ` : ""}
+                
+                <button id="confirmarSimulacao">Confirmar pagamento simulado</button>
+                <a href="../pedidos/pedidos.html">Meus pedidos</a>
                 <a href="../inicio/inicio.html">Voltar ao início</a>
             </section>
         `;
+        if (dados.qrCode) {
+
+            document.getElementById('qrCodePix').src =
+                dados.qrCode;
+
+            document.getElementById('pixCopiaCola').value =
+                dados.pixCopiaCola;
+
+            document.getElementById('copiarPix').onclick = async () => {
+
+                try {
+                    await navigator.clipboard.writeText(
+                        dados.pixCopiaCola
+                    );
+
+                    alert('Código Pix copiado!');
+
+                } catch (erro) {
+                    alert('Selecione e copie o código manualmente.');
+                }
+            };
+        }
+        document.getElementById('confirmarSimulacao').onclick = async function () { this.disabled = true; try { const r = await fetch(`${URL_API}/pedido/${dados.pedido.id_pedido}/confirmar-pagamento`, { method: 'POST', credentials: 'include' }); const d = await r.json(); document.getElementById('statusPagamento').textContent = d.mensagem; if (!r.ok) this.disabled = false; } catch (e) { this.disabled = false; alert('Não foi possível confirmar. Consulte Meus pedidos.'); } };
 
     } catch (erro) {
         console.error('Erro ao finalizar compra:', erro);
