@@ -16,6 +16,7 @@ function formatarPreco(valor) {
     });
 }
 
+
 async function verificarSessao() {
     try {
         const resposta = await fetch(`${URL_API}/auth/sessao`, {
@@ -25,35 +26,54 @@ async function verificarSessao() {
 
         const dados = await resposta.json();
 
-        const linkEntrar = document.querySelector(
-            '.acoes-cabecalho a[href="../login/login.html"]'
+        const navegacao = document.querySelector('.acoes-cabecalho');
+        const linkEntrar = navegacao.querySelector(
+            'a[href="../login/login.html"]'
         );
 
         const resumo = document.querySelector('.resumo-carrinho');
 
         if (dados.autenticado && dados.usuario) {
+
+            // Remove o botão de entrar
             if (linkEntrar) {
                 linkEntrar.remove();
             }
 
+            // Cria o botão Minha conta
+            if (!document.getElementById('botaoMinhaConta')) {
+                const conta = document.createElement('a');
+
+                conta.id = 'botaoMinhaConta';
+                conta.href = '../perfil/perfil.html';
+                conta.textContent = 'Minha conta';
+
+                navegacao.appendChild(conta);
+            }
+
+            // Somente clientes podem finalizar compras
             if (dados.usuario.perfil === 'cliente') {
                 criarBotaoConcluir(resumo);
+            } else {
+                removerBotaoConcluir();
             }
+
         } else {
             removerBotaoConcluir();
 
             if (!linkEntrar) {
-                const navegacao = document.querySelector('.acoes-cabecalho');
-
                 const entrar = document.createElement('a');
+
                 entrar.href = '../login/login.html';
                 entrar.textContent = 'Entrar';
 
                 navegacao.appendChild(entrar);
             }
         }
+
     } catch (erro) {
         console.error('Erro ao verificar sessão:', erro);
+        console.error('Confira se o servidor está funcionando.');
     }
 }
 

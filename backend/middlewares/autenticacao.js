@@ -105,9 +105,22 @@ function encerrarSessao(res) {
     );
 }
 
+function verificarFuncionario(req, res, next) {
+    verificarSessao(req, res, () => {
+        if (req.usuario.perfil !== 'funcionario') {
+            return res.status(403).json({
+                mensagem: 'Acesso não autorizado.'
+            });
+        }
+
+        next();
+    });
+}
+
 module.exports = {
     salvarSessao,
     lerSessao,
     verificarSessao,
+    verificarFuncionario,
     encerrarSessao
 };

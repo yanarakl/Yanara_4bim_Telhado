@@ -1,0 +1,5 @@
+const URL_API=(location.port==='5500' ? location.protocol+'//'+location.hostname+':3001' : location.origin);
+const campo=id=>document.getElementById(id);
+async function enviar(rota,dados){const r=await fetch(`${URL_API}/auth/${rota}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dados)});const d=await r.json();campo('aviso').textContent=d.mensagem;return r.ok;}
+campo('enviar').onclick=async()=>{if(!campo('email').reportValidity())return;campo('enviar').disabled=true;try{await enviar('codigo',{email:campo('email').value});}catch(e){campo('aviso').textContent='Erro de conexão.';}finally{campo('enviar').disabled=false;}};
+campo('formSenha').onsubmit=async e=>{e.preventDefault();if(campo('senha').value!==campo('confirmar').value){campo('aviso').textContent='As senhas não coincidem.';return;}try{if(await enviar('senha',{email:campo('email').value,codigo:campo('codigo').value,senha:campo('senha').value})){campo('codigo').value=campo('senha').value=campo('confirmar').value='';}}catch(e){campo('aviso').textContent='Erro de conexão.';}};
